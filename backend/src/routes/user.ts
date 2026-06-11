@@ -27,6 +27,11 @@ import {
     buildUserTabularReviewsExport,
     userExportFilename,
 } from "../lib/userDataExport";
+import { schemaErrorDetail } from "../lib/dbErrors";
+import {
+    validateApiKeyEncryptionSecret,
+    validateSupabaseServiceKey,
+} from "../lib/supabaseConfig";
 
 export const userRouter = Router();
 
@@ -361,7 +366,7 @@ userRouter.post("/profile", requireAuth, async (_req, res) => {
     const userId = res.locals.userId as string;
     const db = createServerSupabase();
     const error = await ensureProfileRow(db, userId);
-    if (error) return void res.status(500).json({ detail: error.message });
+    if (error) return void res.status(500).json({ detail: schemaErrorDetail(error) });
     res.json({ ok: true });
 });
 
@@ -374,7 +379,7 @@ userRouter.get("/profile", requireAuth, async (_req, res) => {
         repairMissing: true,
         apiKeyStatus,
     });
-    if (error) return void res.status(500).json({ detail: error.message });
+    if (error) return void res.status(500).json({ detail: schemaErrorDetail(error) });
     res.json({ ...data, apiKeyStatus });
 });
 
@@ -398,7 +403,7 @@ userRouter.patch("/profile", requireAuth, async (req, res) => {
 
     const apiKeyStatus = await getUserApiKeyStatus(userId, db);
     const { data, error } = await loadProfile(db, userId, { apiKeyStatus });
-    if (error) return void res.status(500).json({ detail: error.message });
+    if (error) return void res.status(500).json({ detail: schemaErrorDetail(error) });
     res.json({ ...data, apiKeyStatus });
 });
 
@@ -444,7 +449,7 @@ userRouter.patch(
 
         const apiKeyStatus = await getUserApiKeyStatus(userId, db);
         const { data, error } = await loadProfile(db, userId, { apiKeyStatus });
-        if (error) return void res.status(500).json({ detail: error.message });
+        if (error) return void res.status(500).json({ detail: schemaErrorDetail(error) });
         res.json({ ...data, apiKeyStatus });
     },
 );
@@ -472,6 +477,18 @@ userRouter.put(
 
         const apiKey =
             typeof req.body?.api_key === "string" ? req.body.api_key : null;
+        const supabaseKeyError = validateSupabaseServiceKey(
+            process.env.SUPABASE_SECRET_KEY,
+        );
+        if (supabaseKeyError) {
+            return void res.status(503).json({ detail: supabaseKeyError });
+        }
+        const encryptionError = validateApiKeyEncryptionSecret(
+            process.env.USER_API_KEYS_ENCRYPTION_SECRET,
+        );
+        if (encryptionError) {
+            return void res.status(503).json({ detail: encryptionError });
+        }
         const db = createServerSupabase();
         try {
             if (hasEnvApiKey(provider)) {
@@ -483,7 +500,7 @@ userRouter.put(
             const status = await getUserApiKeyStatus(userId, db);
             res.json(status);
         } catch (err) {
-            const detail = errorMessage(err);
+            const detail = schemaErrorDetail(err);
             console.error("[user/api-keys] save failed", {
                 provider,
                 error: detail,

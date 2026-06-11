@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { createServerSupabase } from "./supabase";
 import type { UserApiKeys } from "./llm";
+import { isMissingSchemaError } from "./dbErrors";
 
 type Db = ReturnType<typeof createServerSupabase>;
 export type ApiKeyProvider =
@@ -136,7 +137,10 @@ export async function getUserApiKeyStatus(
         .from("user_api_keys")
         .select("provider")
         .eq("user_id", userId);
-    if (error) throw error;
+    if (error) {
+        if (isMissingSchemaError(error)) return status;
+        throw error;
+    }
 
     for (const row of data ?? []) {
         const provider = normalizeApiKeyProvider(String(row.provider));
@@ -165,7 +169,10 @@ export async function getUserApiKeys(
         .from("user_api_keys")
         .select("provider, encrypted_key, iv, auth_tag")
         .eq("user_id", userId);
-    if (error) throw error;
+    if (error) {
+        if (isMissingSchemaError(error)) return apiKeys;
+        throw error;
+    }
 
     for (const row of (data ?? []) as EncryptedKeyRow[]) {
         const provider = normalizeApiKeyProvider(row.provider);

@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { isMissingSchemaError } from "../lib/dbErrors";
 
 const isDev = process.env.NODE_ENV !== "production";
 const devLog = (...args: Parameters<typeof console.log>) => {
@@ -48,7 +49,8 @@ async function enforceLoginMfaIfEnabled(
       error: error.message,
       code: error.code,
     });
-    if (error.code === "42703") return true;
+    // Missing column (legacy DB) or missing table (schema not applied).
+    if (error.code === "42703" || isMissingSchemaError(error)) return true;
     res.status(500).json({ detail: error.message });
     return false;
   }

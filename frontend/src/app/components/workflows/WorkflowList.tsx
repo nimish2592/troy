@@ -18,22 +18,28 @@ import {
     unhideWorkflow,
 } from "@/app/lib/mikeApi";
 import type { Workflow } from "../shared/types";
-import { BUILT_IN_WORKFLOWS, BUILT_IN_IDS } from "./builtinWorkflows";
+import {
+    ALL_BUILTIN_WORKFLOWS,
+    ALL_BUILTIN_IDS,
+    workflowRegion,
+} from "./allBuiltinWorkflows";
 import { DisplayWorkflowModal } from "./DisplayWorkflowModal";
 import { NewWorkflowModal } from "./NewWorkflowModal";
 import { ToolbarTabs } from "../shared/ToolbarTabs";
 import { RowActions } from "../shared/RowActions";
-import { MikeIcon } from "@/components/chat/mike-icon";
+import { TroyIcon } from "@/components/chat/troy-icon";
 import { useAuth } from "@/contexts/AuthContext";
 import { PageHeader } from "@/app/components/shared/PageHeader";
 
-type Tab = "all" | "builtin" | "custom" | "hidden";
+type Tab = "all" | "builtin" | "india" | "us" | "custom" | "hidden";
 
 const NAME_COL_W = "w-[332px] shrink-0";
 
 const TABS: { id: Tab; label: string }[] = [
     { id: "all", label: "All" },
     { id: "builtin", label: "Built-in" },
+    { id: "india", label: "India" },
+    { id: "us", label: "United States" },
     { id: "custom", label: "Custom" },
     { id: "hidden", label: "Hidden" },
 ];
@@ -112,21 +118,31 @@ export function WorkflowList() {
         return () => document.removeEventListener("mousedown", handleClick);
     }, []);
 
-    const hiddenBuiltins = BUILT_IN_WORKFLOWS.filter((wf) =>
+    const hiddenBuiltins = ALL_BUILTIN_WORKFLOWS.filter((wf) =>
         hiddenBuiltinIds.includes(wf.id),
     );
-    const visibleBuiltins = BUILT_IN_WORKFLOWS.filter(
+    const visibleBuiltins = ALL_BUILTIN_WORKFLOWS.filter(
         (wf) => !hiddenBuiltinIds.includes(wf.id),
+    );
+    const visibleIndia = visibleBuiltins.filter(
+        (wf) => workflowRegion(wf) === "India",
+    );
+    const visibleUs = visibleBuiltins.filter(
+        (wf) => workflowRegion(wf) === "United States",
     );
     const all = [...visibleBuiltins, ...custom];
     const byTab =
         activeTab === "builtin"
             ? visibleBuiltins
-            : activeTab === "custom"
-              ? custom
-              : activeTab === "hidden"
-                ? hiddenBuiltins
-                : all;
+            : activeTab === "india"
+              ? visibleIndia
+              : activeTab === "us"
+                ? visibleUs
+                : activeTab === "custom"
+                  ? custom
+                  : activeTab === "hidden"
+                    ? hiddenBuiltins
+                    : all;
     const practices = Array.from(
         new Set(byTab.map((wf) => wf.practice).filter((p): p is string => !!p)),
     ).sort();
@@ -171,8 +187,8 @@ export function WorkflowList() {
         const ids = [...selectedIds];
         setActionsOpen(false);
         setSelectedIds([]);
-        const builtinIds = ids.filter((id) => BUILT_IN_IDS.has(id));
-        const customIds = ids.filter((id) => !BUILT_IN_IDS.has(id));
+        const builtinIds = ids.filter((id) => ALL_BUILTIN_IDS.has(id));
+        const customIds = ids.filter((id) => !ALL_BUILTIN_IDS.has(id));
         if (builtinIds.length > 0) {
             setHiddenBuiltinIds((prev) => [
                 ...prev,
@@ -409,6 +425,7 @@ export function WorkflowList() {
                             <span>Name</span>
                         </div>
                         <div className="ml-auto w-28 shrink-0">Type</div>
+                        <div className="w-28 shrink-0">Region</div>
                         <div className="w-40 shrink-0">Practice</div>
                         <div className="w-28 shrink-0">Source</div>
                         <div className="w-8 shrink-0" />
@@ -427,6 +444,9 @@ export function WorkflowList() {
                                     </div>
                                     <div className="w-28 shrink-0">
                                         <div className="h-3 w-16 rounded bg-gray-100 animate-pulse" />
+                                    </div>
+                                    <div className="w-28 shrink-0">
+                                        <div className="h-3 w-20 rounded bg-gray-100 animate-pulse" />
                                     </div>
                                     <div className="w-40 shrink-0">
                                         <div className="h-3 w-24 rounded bg-gray-100 animate-pulse" />
@@ -468,6 +488,31 @@ export function WorkflowList() {
                                         Built-in workflows you've hidden will
                                         appear here. You can unhide them at any
                                         time.
+                                    </p>
+                                </>
+                            ) : activeTab === "india" ? (
+                                <>
+                                    <Library className="h-8 w-8 text-gray-300 mb-4" />
+                                    <p className="text-2xl font-medium font-serif text-gray-900">
+                                        India Workflows
+                                    </p>
+                                    <p className="mt-1 text-xs text-gray-400 text-left">
+                                        Indian law workflows — contract review,
+                                        M&A diligence, MCA verification,
+                                        redline, research, regulatory advisory,
+                                        litigation, arbitration, and translation.
+                                    </p>
+                                </>
+                            ) : activeTab === "us" ? (
+                                <>
+                                    <Library className="h-8 w-8 text-gray-300 mb-4" />
+                                    <p className="text-2xl font-medium font-serif text-gray-900">
+                                        United States Workflows
+                                    </p>
+                                    <p className="mt-1 text-xs text-gray-400 text-left">
+                                        US-focused templates for transactions,
+                                        finance, litigation, real estate, and
+                                        tabular document review.
                                     </p>
                                 </>
                             ) : (
@@ -522,6 +567,20 @@ export function WorkflowList() {
                                         );
                                     })()}
                                 </div>
+                                <div className="w-28 shrink-0">
+                                    {(() => {
+                                        const region = workflowRegion(wf);
+                                        return region ? (
+                                            <span className="text-xs font-medium text-gray-600">
+                                                {region}
+                                            </span>
+                                        ) : (
+                                            <span className="text-xs text-gray-300">
+                                                —
+                                            </span>
+                                        );
+                                    })()}
+                                </div>
                                 <div className="w-40 shrink-0">
                                     {wf.practice ? (
                                         <span className="text-xs font-medium text-gray-600">
@@ -536,8 +595,8 @@ export function WorkflowList() {
                                 <div className="w-28 shrink-0">
                                     {wf.is_system ? (
                                         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600">
-                                            <MikeIcon size={14} />
-                                            Mike
+                                            <TroyIcon size={14} />
+                                            Troy
                                         </span>
                                     ) : wf.user_id === user?.id ? (
                                         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-gray-600">

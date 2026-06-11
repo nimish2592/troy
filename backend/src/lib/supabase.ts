@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { validateSupabaseServiceKey } from "./supabaseConfig";
 
 /**
  * Server-side Supabase client using the service role key.
@@ -9,6 +10,10 @@ export function createServerSupabase() {
   const key = process.env.SUPABASE_SECRET_KEY || "";
   if (!url || !key) {
     throw new Error("SUPABASE_URL and SUPABASE_SECRET_KEY must be set");
+  }
+  const keyError = validateSupabaseServiceKey(key);
+  if (keyError) {
+    throw new Error(keyError);
   }
   return createClient(url, key, { auth: { persistSession: false } });
 }

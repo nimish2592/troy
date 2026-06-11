@@ -12,6 +12,18 @@ import { workflowsRouter } from "./routes/workflows";
 import { userRouter } from "./routes/user";
 import { downloadsRouter } from "./routes/downloads";
 import { caseLawRouter } from "./routes/caseLaw";
+import { legalRouter } from "./routes/legal";
+import { legalantRouter } from "./routes/legalant";
+import { createServerSupabase } from "./lib/supabase";
+import {
+  isMissingSchemaError,
+  SCHEMA_SETUP_HINT,
+  schemaErrorDetail,
+} from "./lib/dbErrors";
+import {
+  validateApiKeyEncryptionSecret,
+  validateSupabaseServiceKey,
+} from "./lib/supabaseConfig";
 
 const app = express();
 const PORT = process.env.PORT ?? 3001;
@@ -129,6 +141,18 @@ app.post("/chat/:chatId/generate-title", chatCreateLimiter);
 app.post("/single-documents", uploadLimiter);
 app.post("/single-documents/:documentId/versions", uploadLimiter);
 app.post("/projects/:projectId/documents", uploadLimiter);
+app.post("/api/legalant/review", chatLimiter);
+app.post("/api/legalant/research", chatLimiter);
+app.post("/api/legalant/redline", chatLimiter);
+app.post("/api/legalant/dd", chatLimiter);
+app.post("/api/legalant/mca", chatLimiter);
+app.post("/api/legalant/translate", chatLimiter);
+app.post("/api/legalant/advisory", chatLimiter);
+app.post("/api/legalant/litigation", chatLimiter);
+app.post("/api/legalant/arbitration", chatLimiter);
+app.post("/api/legalant/run", chatLimiter);
+app.post("/api/legalant/route", chatLimiter);
+app.post("/api/legal/search", chatLimiter);
 app.get("/user/export", exportLimiter);
 app.get("/user/chats/export", exportLimiter);
 app.get("/user/tabular-reviews/export", exportLimiter);
@@ -151,9 +175,114 @@ app.use("/user", userRouter);
 app.use("/users", userRouter);
 app.use("/download", downloadsRouter);
 app.use("/case-law", caseLawRouter);
+app.use("/api/legal", legalRouter);
+app.use("/api/legalant", legalantRouter);
 
-app.get("/health", (_req, res) => res.json({ ok: true }));
+app.get("/health", async (_req, res) => {
+  const supabaseKeyError = validateSupabaseServiceKey(
+    process.env.SUPABASE_SECRET_KEY,
+  );
+  if (supabaseKeyError) {
+    return res.status(503).json({
+      ok: false,
+      schema: "misconfigured",
+      detail: supabaseKeyError,
+    });
+  }
+
+  const encryptionError = validateApiKeyEncryptionSecret(
+    process.env.USER_API_KEYS_ENCRYPTION_SECRET,
+  );
+  if (encryptionError) {
+    return res.status(503).json({
+      ok: false,
+      schema: "misconfigured",
+      detail: encryptionError,
+    });
+  }
+
+  try {
+    const db = createServerSupabase();
+    const { error: profileError } = await db
+      .from("user_profiles")
+      .select("user_id")
+      .limit(1);
+    if (profileError && isMissingSchemaError(profileError)) {
+      return res.status(503).json({
+        ok: false,
+        schema: "missing",
+        detail: SCHEMA_SETUP_HINT,
+      });
+    }
+
+    const { error: apiKeyTableError } = await db
+      .from("user_api_keys")
+      .select("user_id")
+      .limit(1);
+    if (apiKeyTableError && isMissingSchemaError(apiKeyTableError)) {
+      return res.status(503).json({
+        ok: false,
+        schema: "missing",
+        detail: SCHEMA_SETUP_HINT,
+      });
+    }
+  } catch (err) {
+    return res.status(503).json({
+      ok: false,
+      schema: "misconfigured",
+      detail: schemaErrorDetail(err),
+    });
+  }
+
+  res.json({ ok: true, schema: "ready" });
+});
+
+app.use(
+  (
+    err: unknown,
+    _req: express.Request,
+    res: express.Response,
+    _next: express.NextFunction,
+  ) => {
+    console.error("[backend] unhandled route error", err);
+    if (res.headersSent) return;
+    res.status(500).json({ detail: schemaErrorDetail(err) });
+  },
+);
+
+async function warnIfMisconfigured() {
+  const supabaseKeyError = validateSupabaseServiceKey(
+    process.env.SUPABASE_SECRET_KEY,
+  );
+  if (supabaseKeyError) {
+    console.error(`\n[backend] ${supabaseKeyError}\n`);
+    return;
+  }
+
+  const encryptionError = validateApiKeyEncryptionSecret(
+    process.env.USER_API_KEYS_ENCRYPTION_SECRET,
+  );
+  if (encryptionError) {
+    console.error(`\n[backend] ${encryptionError}\n`);
+    return;
+  }
+
+  try {
+    const db = createServerSupabase();
+    const { error } = await db.from("user_profiles").select("user_id").limit(1);
+    if (error && isMissingSchemaError(error)) {
+      console.error(
+        "\n[backend] DATABASE SCHEMA NOT APPLIED\n" +
+          "  Run backend/schema.sql in your Supabase SQL Editor, then restart.\n" +
+          "  See README.md → Database Setup\n",
+      );
+    }
+  } catch (err) {
+    console.error("[backend] startup configuration error:", schemaErrorDetail(err));
+  }
+}
 
 app.listen(PORT, () => {
-  console.log(`Mike backend running on port ${PORT}`);
+  console.log(`Troy backend running on port ${PORT}`);
+  void warnIfMisconfigured();
 });

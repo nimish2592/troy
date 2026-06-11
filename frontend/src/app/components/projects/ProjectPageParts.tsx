@@ -7,6 +7,7 @@ import {
     FileText,
     Loader2,
     MessageSquare,
+    Scale,
     Search,
     Table2,
     Users,
@@ -17,7 +18,7 @@ import type { Project } from "@/app/components/shared/types";
 import type { DocumentVersion } from "@/app/lib/mikeApi";
 import { RowActions } from "@/app/components/shared/RowActions";
 
-export type ProjectTab = "documents" | "assistant" | "reviews";
+export type ProjectTab = "documents" | "assistant" | "reviews" | "legalant";
 
 export type ProjectContextMenu = {
     x: number;
@@ -386,6 +387,7 @@ export function ProjectPageHeader({
     onOpenPeople,
     onNewChat,
     onNewReview,
+    onOpenLegalAnt,
 }: {
     project: Project;
     tab: ProjectTab;
@@ -399,6 +401,7 @@ export function ProjectPageHeader({
     onOpenPeople: () => void;
     onNewChat: () => void;
     onNewReview: () => void;
+    onOpenLegalAnt: () => void;
 }) {
     return (
         <PageHeader
@@ -440,6 +443,14 @@ export function ProjectPageHeader({
                     },
                 ],
                 [
+                    {
+                        onClick: onOpenLegalAnt,
+                        icon: <Scale className="h-4 w-4" />,
+                        label: (
+                            <span className="hidden sm:inline">India</span>
+                        ),
+                        title: "Indian legal workflows",
+                    },
                     {
                         onClick: onNewChat,
                         disabled: creatingChat,

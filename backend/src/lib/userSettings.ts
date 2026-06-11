@@ -1,4 +1,5 @@
 import { createServerSupabase } from "./supabase";
+import { isMissingSchemaError } from "./dbErrors";
 import {
     resolveModel,
     DEFAULT_TITLE_MODEL,
@@ -30,16 +31,24 @@ export async function getUserModelSettings(
     db?: ReturnType<typeof createServerSupabase>,
 ): Promise<UserModelSettings> {
     const client = db ?? createServerSupabase();
-    const { data } = await client
+    const { data, error } = await client
         .from("user_profiles")
         .select("title_model, tabular_model")
         .eq("user_id", userId)
-        .single();
+        .maybeSingle();
     const api_keys = await getStoredUserApiKeys(userId, client);
+    const profile =
+        error && !isMissingSchemaError(error) ? null : data;
 
     return {
-        title_model: resolveModel(data?.title_model, resolveTitleModel(api_keys)),
-        tabular_model: resolveModel(data?.tabular_model, DEFAULT_TABULAR_MODEL),
+        title_model: resolveModel(
+            profile?.title_model,
+            resolveTitleModel(api_keys),
+        ),
+        tabular_model: resolveModel(
+            profile?.tabular_model,
+            DEFAULT_TABULAR_MODEL,
+        ),
         api_keys,
     };
 }

@@ -7,7 +7,7 @@ import { useUserProfile } from "@/contexts/UserProfileContext";
 import { needsMfaVerification } from "./MfaVerificationPopup";
 
 type GateState = "idle" | "checking" | "required" | "verified";
-const MFA_VERIFIED_AT_KEY = "mike:mfa-verified-at";
+const MFA_VERIFIED_AT_KEY = "troy:mfa-verified-at";
 const MFA_VERIFIED_GRACE_MS = 60_000;
 
 export function MfaLoginGate({ children }: { children: ReactNode }) {

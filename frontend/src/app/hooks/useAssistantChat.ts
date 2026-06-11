@@ -851,6 +851,59 @@ export function useAssistantChat({
               continue;
             }
 
+            if (data.type === "legalant_workflow_start") {
+              pushEvent({
+                type: "legalant_workflow",
+                workflow: (data.workflow as string) ?? "auto",
+                isStreaming: true,
+              });
+              continue;
+            }
+
+            if (data.type === "legalant_workflow") {
+              updateMatchingEvent(
+                (e) =>
+                  e.type === "legalant_workflow" && !!e.isStreaming,
+                () => ({
+                  type: "legalant_workflow",
+                  workflow: (data.workflow as string) ?? "",
+                  agent_id:
+                    typeof data.agent_id === "string"
+                      ? data.agent_id
+                      : undefined,
+                  summary:
+                    typeof data.summary === "string"
+                      ? data.summary
+                      : undefined,
+                  finding_count:
+                    typeof data.finding_count === "number"
+                      ? data.finding_count
+                      : 0,
+                  red_flag_count:
+                    typeof data.red_flag_count === "number"
+                      ? data.red_flag_count
+                      : 0,
+                  model_used:
+                    typeof data.model_used === "string"
+                      ? data.model_used
+                      : undefined,
+                  response: data.response as
+                    | Extract<
+                          AssistantEvent,
+                          { type: "legalant_workflow" }
+                      >["response"]
+                    | undefined,
+                  error:
+                    typeof data.error === "string"
+                      ? data.error
+                      : undefined,
+                  isStreaming: false,
+                }),
+              );
+              pushThinkingPlaceholder();
+              continue;
+            }
+
             if (data.type === "doc_read_start") {
               pushEvent({
                 type: "doc_read",

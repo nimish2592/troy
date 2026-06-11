@@ -1,4 +1,4 @@
-// Shared TypeScript types for Mike AI legal assistant
+// Shared TypeScript types for Troy AI legal assistant
 
 export interface Folder {
   id: string;
@@ -196,6 +196,18 @@ export type AssistantEvent =
       type: "courtlistener_verify_citations";
       citation_count?: number;
       match_count?: number;
+      error?: string;
+      isStreaming?: boolean;
+    }
+  | {
+      type: "legalant_workflow";
+      workflow: string;
+      agent_id?: string;
+      summary?: string;
+      finding_count?: number;
+      red_flag_count?: number;
+      model_used?: string;
+      response?: LegalAntResponse;
       error?: string;
       isStreaming?: boolean;
     }
@@ -425,6 +437,67 @@ export interface TabularCell {
   created_at: string;
 }
 
+// LegalAnt (Indian legal workflow integration)
+
+export type LegalAntWorkflow =
+  | "contract_review"
+  | "legal_research"
+  | "redline"
+  | "dd"
+  | "mca"
+  | "translation"
+  | "advisory"
+  | "litigation"
+  | "arbitration";
+
+export type LegalAntFindingSeverity = "low" | "medium" | "high" | "critical";
+
+export interface LegalAntFinding {
+  severity: LegalAntFindingSeverity;
+  issue: string;
+  why_it_matters: string;
+  suggested_change: string;
+  citation: string;
+  confidence: number;
+}
+
+export interface LegalAntSourceDoc {
+  document_id: string;
+  filename: string;
+}
+
+export interface LegalAntResponse {
+  matter_id: string;
+  workflow: LegalAntWorkflow;
+  summary: string;
+  findings: LegalAntFinding[];
+  red_flags: string[];
+  next_actions: string[];
+  source_docs: LegalAntSourceDoc[];
+  model_used: string;
+}
+
+export interface LegalAntRouteResult {
+  matter_id?: string;
+  workflow: LegalAntWorkflow;
+  confidence: number;
+  method: "deterministic" | "llm";
+  reason: string;
+}
+
+export interface LegalAntRunResult {
+  route: LegalAntRouteResult;
+  response: LegalAntResponse;
+}
+
+export interface LegalAntWorkflowRequest {
+  matter_id: string;
+  document_ids: string[];
+  user_query: string;
+  jurisdiction?: string;
+  workflow_metadata?: Record<string, unknown>;
+}
+
 // Workflows
 
 export interface Workflow {
@@ -437,6 +510,8 @@ export interface Workflow {
   is_system: boolean;
   created_at: string;
   practice?: string | null;
+  /** Jurisdiction focus for built-in workflows. */
+  region?: "India" | "United States" | null;
   shared_by_name?: string | null;
   allow_edit?: boolean;
   is_owner?: boolean;

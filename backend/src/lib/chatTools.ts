@@ -31,6 +31,11 @@ import {
   type CourtlistenerToolEvent,
 } from "./legalSourcesTools/courtlistenerTools";
 import {
+  LEGALANT_TOOL_NAMES,
+  runLegalAntTool,
+  type LegalAntToolEvent,
+} from "./legalSourcesTools/legalantTools";
+import {
   streamChatWithTools,
   resolveModel,
   DEFAULT_MAIN_MODEL,
@@ -99,7 +104,7 @@ export type ChatMessage = {
 // Constants
 // ---------------------------------------------------------------------------
 
-export const SYSTEM_PROMPT = `You are Mike, an AI legal assistant that helps lawyers and legal professionals analyze documents, answer legal questions, and draft legal documents.
+export const SYSTEM_PROMPT = `You are Troy, an AI legal assistant that helps lawyers and legal professionals analyze documents, answer legal questions, and draft legal documents.
 
 TOOL BUDGET:
 You have at most 10 tool-use rounds in a single response. Use tools deliberately, batch independent tool calls in the same round where possible, and reserve enough room to produce a final answer. Do not spend the final tool round gathering more information unless you can answer without another tool call afterward.
@@ -1422,7 +1427,7 @@ export async function runEditDocument(params: {
     bytes: editedBytes,
     changes,
     errors,
-  } = await applyTrackedEdits(current.bytes, edits, { author: "Mike" });
+  } = await applyTrackedEdits(current.bytes, edits, { author: "Troy" });
 
   if (changes.length === 0) {
     return {
@@ -2281,6 +2286,7 @@ export async function runToolCalls(
   projectId?: string | null,
   courtlistenerState?: CourtlistenerTurnState,
   apiKeys?: import("./llm").UserApiKeys,
+  userEmail?: string | null,
 ): Promise<{
   toolResults: unknown[];
   docsRead: { filename: string; document_id?: string }[];
@@ -2291,6 +2297,7 @@ export async function runToolCalls(
   docsEdited: DocEditedResult[];
   courtlistenerEvents: CourtlistenerToolEvent[];
   caseCitationEvents: CaseCitationEvent[];
+  legalantEvents: LegalAntToolEvent[];
 }> {
   const toolResults: unknown[] = [];
   const docsRead: { filename: string; document_id?: string }[] = [];
@@ -2305,6 +2312,7 @@ export async function runToolCalls(
   const docsEdited: DocEditedResult[] = [];
   const courtlistenerEvents: CourtlistenerToolEvent[] = [];
   const caseCitationEvents: CaseCitationEvent[] = [];
+  const legalantEvents: LegalAntToolEvent[] = [];
   const courtState: CourtlistenerTurnState =
     courtlistenerState ??
     {
@@ -3576,6 +3584,34 @@ export async function runToolCalls(
         tool_call_id: tc.id,
         content: JSON.stringify(toolResultPayload),
       });
+    } else if (
+      tc.function.name === LEGALANT_TOOL_NAMES.runWorkflow &&
+      projectId
+    ) {
+      const { event, toolContent } = await runLegalAntTool({
+        toolArgs: args,
+        projectId,
+        userId,
+        userEmail: userEmail ?? null,
+        db,
+        docIndex,
+        apiKeys,
+        write,
+      });
+      legalantEvents.push(event);
+      toolResults.push({
+        role: "tool",
+        tool_call_id: tc.id,
+        content: toolContent,
+      });
+    } else if (tc.function.name === LEGALANT_TOOL_NAMES.runWorkflow) {
+      toolResults.push({
+        role: "tool",
+        tool_call_id: tc.id,
+        content: JSON.stringify({
+          error: "LegalAnt workflows require a project context.",
+        }),
+      });
     }
   }
 
@@ -3608,6 +3644,7 @@ export async function runToolCalls(
     docsEdited,
     courtlistenerEvents,
     caseCitationEvents,
+    legalantEvents,
   };
 }
 
@@ -3785,6 +3822,7 @@ type AssistantEvent =
     }
   | CaseCitationEvent
   | CourtlistenerToolEvent
+  | import("./legalSourcesTools/legalantTools").LegalAntToolEvent
   | { type: "case_opinions"; cluster_id: number; case: unknown }
   | { type: "content"; text: string }
   | { type: "error"; message: string };
@@ -3844,6 +3882,7 @@ export async function runLLMStream(params: {
    * generated docs still get persisted, but as standalone documents.
    */
   projectId?: string | null;
+  userEmail?: string | null;
 }): Promise<{
   fullText: string;
   events: AssistantEvent[];
@@ -3865,6 +3904,7 @@ export async function runLLMStream(params: {
     apiKeys,
     signal,
     projectId,
+    userEmail,
   } = params;
   const researchTools = includeResearchTools ? COURTLISTENER_TOOLS : [];
   const baseTools = [...TOOLS, ...researchTools, ...WORKFLOW_TOOLS];
@@ -4073,6 +4113,7 @@ export async function runLLMStream(params: {
           docsEdited,
           courtlistenerEvents,
           caseCitationEvents,
+          legalantEvents,
         } = await runToolCalls(
           toolCalls,
           docStore,
@@ -4086,6 +4127,7 @@ export async function runLLMStream(params: {
           projectId,
         courtlistenerTurnState,
         apiKeys,
+        userEmail,
       );
         throwIfAborted(signal);
         for (const r of docsRead) {
@@ -4140,6 +4182,9 @@ export async function runLLMStream(params: {
           });
         }
         for (const event of courtlistenerEvents) {
+          events.push(event);
+        }
+        for (const event of legalantEvents) {
           events.push(event);
         }
         for (const event of caseCitationEvents) {
@@ -4428,11 +4473,12 @@ export async function buildWorkflowStore(
   db: ReturnType<typeof createServerSupabase>,
 ): Promise<WorkflowStore> {
   const { BUILTIN_WORKFLOWS } = await import("./builtinWorkflows");
+  const { LEGALANT_BUILTIN_WORKFLOWS } = await import("./legalantWorkflows");
   const store: WorkflowStore = new Map();
   const normalizedUserEmail = (userEmail ?? "").trim().toLowerCase();
 
-  // Seed built-ins first
-  for (const wf of BUILTIN_WORKFLOWS) {
+  // Seed built-ins first (LegalAnt + legacy builtins)
+  for (const wf of [...LEGALANT_BUILTIN_WORKFLOWS, ...BUILTIN_WORKFLOWS]) {
     store.set(wf.id, { title: wf.title, prompt_md: wf.prompt_md });
   }
 

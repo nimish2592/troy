@@ -1,8 +1,6 @@
-# Mike
+# Troy
 
-Mike is a legal document assistant with a Next.js frontend, an Express backend, Supabase Auth/Postgres, and Cloudflare R2-compatible object storage.
-
-Website: [mikeoss.com](https://mikeoss.com)
+Troy is a legal document assistant with a Next.js frontend, an Express backend, Supabase Auth/Postgres, and Cloudflare R2-compatible object storage.
 
 ## Contents
 
@@ -69,6 +67,16 @@ COURTLISTENER_API_TOKEN=your-courtlistener-token
 
 # Optional: use locally imported CourtListener bulk data for faster case reads.
 COURTLISTENER_BULK_DATA_ENABLED=false
+
+# Optional: Indian Kanoon case law search (India) — see docs/indiankanoon-integration.md
+INDIANKANOON_API_TOKEN=your-indiankanoon-api-token
+
+# LegalAnt (Indian legal workflows) — see docs/legalant-integration.md
+LEGALANT_ENABLED=true
+LEGALANT_BASE_URL=
+LEGALANT_API_KEY=
+LEGALANT_MODEL=gemini-3-flash-preview
+LEGALANT_ROUTING_MODEL=gemini-3-flash-preview
 ```
 
 Create `frontend/.env.local`:
@@ -85,13 +93,13 @@ Provider keys are only needed for the models, legal research, and email features
 
 ## CourtListener Integration
 
-Mike can use CourtListener for US case law citation verification, case fetching, targeted opinion search, and case-law panels in assistant responses.
+Troy can use CourtListener for US case law citation verification, case fetching, targeted opinion search, and case-law panels in assistant responses.
 
 To enable live CourtListener access, set `COURTLISTENER_API_TOKEN` in `backend/.env` and restart the backend. Users can also add their own CourtListener token from **Account > Models & API Keys** when the instance does not provide one globally.
 
 Fresh databases created from `backend/schema.sql` already include the CourtListener support tables. Existing OSS deployments should apply the matching migration in `backend/oss-migrations/` before enabling the feature.
 
-Bulk data is optional. When `COURTLISTENER_BULK_DATA_ENABLED=true`, Mike first tries local Supabase/R2 data before falling back to CourtListener's API:
+Bulk data is optional. When `COURTLISTENER_BULK_DATA_ENABLED=true`, Troy first tries local Supabase/R2 data before falling back to CourtListener's API:
 
 - citation metadata is read from `public.courtlistener_citation_index`
 - case cluster metadata is read from `public.courtlistener_opinion_cluster_index`
@@ -99,9 +107,46 @@ Bulk data is optional. When `COURTLISTENER_BULK_DATA_ENABLED=true`, Mike first t
 
 If you do not import bulk data, leave `COURTLISTENER_BULK_DATA_ENABLED=false`; live CourtListener tools still work with a valid token, subject to CourtListener rate limits.
 
+## Indian Kanoon Integration
+
+Troy integrates with **Indian Kanoon** for India case law search — Supreme Court, High Courts, tribunals, and central acts.
+
+1. Sign up at [api.indiankanoon.org](https://api.indiankanoon.org/signup/).
+2. Set `INDIANKANOON_API_TOKEN` in `backend/.env` (server-side only — never expose to the browser).
+3. Restart the backend and open **India Case Law** in the sidebar (`/legal`).
+
+The backend proxies all Indian Kanoon requests at `/api/legal/*` with token authentication, input validation, caching, and rate limiting.
+
+See [docs/indiankanoon-integration.md](docs/indiankanoon-integration.md) for API reference, architecture, and example usage.
+
+## LegalAnt Integration
+
+Troy integrates with **LegalAnt**, an India-specific legal workflow engine for contract review, legal research, redline analysis, MCA diligence, due diligence, litigation, arbitration, and legal translation.
+
+- Troy projects map to LegalAnt matters (`matter_id` = project UUID).
+- Documents are loaded from the existing Troy upload pipeline.
+- Workflows are exposed at `/api/legalant/*` and surfaced in the project **LegalAnt** tab.
+
+When `LEGALANT_BASE_URL` is unset, workflows run locally via the configured LLM, using agent prompts from `troy/legalant/`.
+
+See [docs/legalant-integration.md](docs/legalant-integration.md) for setup, API reference, and architecture details.
+
+Run LegalAnt tests:
+
+```bash
+npm run test --prefix backend
+```
+
 ## Install
 
-Install each app package:
+From the `troy/` directory:
+
+```bash
+npm install
+npm run install:all
+```
+
+Or install each package separately:
 
 ```bash
 npm install --prefix backend
@@ -110,16 +155,22 @@ npm install --prefix frontend
 
 ## Run Locally
 
-Start the backend:
+Troy is two processes — a **Next.js frontend** (UI) and an **Express backend** (API, documents, LegalAnt). They must both run; the frontend calls the backend over HTTP.
+
+Start both with one command from `troy/`:
 
 ```bash
-npm run dev --prefix backend
+npm run dev
 ```
 
-Start the main app:
+- App UI: http://localhost:3000  
+- API: http://localhost:3002 (or `PORT` in `backend/.env`)
+
+To run only one side:
 
 ```bash
-npm run dev --prefix frontend
+npm run dev:backend
+npm run dev:frontend
 ```
 
 Open `http://localhost:3000`.
@@ -133,13 +184,15 @@ Open `http://localhost:3000`.
 
 ## Troubleshooting
 
-**Sign-up confirmation email never arrives.** Confirmation emails are sent by Supabase Auth, not by Mike. For local development, the simplest fix is to disable email confirmation in **Supabase > Authentication > Providers > Email**. For production, configure custom SMTP in Supabase; the built-in mailer is heavily rate-limited and may be restricted on newer projects.
+**Sign-up confirmation email never arrives.** Confirmation emails are sent by Supabase Auth, not by Troy. For local development, the simplest fix is to disable email confirmation in **Supabase > Authentication > Providers > Email**. For production, configure custom SMTP in Supabase; the built-in mailer is heavily rate-limited and may be restricted on newer projects.
 
 **The model picker shows a missing-key warning.** Add a key for that provider in **Account > Models & API Keys**, or configure the provider key in `backend/.env` and restart the backend.
 
 **CourtListener tools say the API token is missing.** Set `COURTLISTENER_API_TOKEN` in `backend/.env`, or add a CourtListener token in **Account > Models & API Keys** for the signed-in user. Restart the backend after changing `.env`.
 
-**CourtListener bulk lookup is not returning local results.** Confirm `COURTLISTENER_BULK_DATA_ENABLED=true`, the two CourtListener tables have been populated, and opinion JSON exists in R2 under `courtlistener/opinions/by-cluster/`. If bulk data is unavailable, Mike falls back to the live API when a token is configured.
+**CourtListener bulk lookup is not returning local results.** Confirm `COURTLISTENER_BULK_DATA_ENABLED=true`, the two CourtListener tables have been populated, and opinion JSON exists in R2 under `courtlistener/opinions/by-cluster/`. If bulk data is unavailable, Troy falls back to the live API when a token is configured.
+
+**Indian Kanoon search says it is not configured.** Set `INDIANKANOON_API_TOKEN` in `backend/.env` and restart the backend. The token must be the shared API token from the Indian Kanoon dashboard, not a publishable browser key.
 
 **DOC or DOCX conversion fails.** Install LibreOffice locally and restart the backend so document conversion commands are available on the process path.
 

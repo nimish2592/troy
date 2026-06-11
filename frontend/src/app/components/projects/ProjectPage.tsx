@@ -84,6 +84,7 @@ import {
 import { DocumentSidePanel } from "./DocumentSidePanel";
 import { ProjectAssistantTab } from "./ProjectAssistantTab";
 import { ProjectReviewsTab } from "./ProjectReviewsTab";
+import { ProjectLegalAntTab } from "../legalant/ProjectLegalAntTab";
 
 interface Props {
     projectId: string;
@@ -117,7 +118,9 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
     const searchParams = useSearchParams();
     const tabParam = searchParams.get("tab");
     const tab: ProjectTab =
-        tabParam === "assistant" || tabParam === "reviews"
+        tabParam === "assistant" ||
+        tabParam === "reviews" ||
+        tabParam === "legalant"
             ? tabParam
             : initialTab;
     const [addDocsOpen, setAddDocsOpen] = useState(false);
@@ -424,8 +427,13 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
 
     function handleTabChange(newTab: ProjectTab) {
         const base = `/projects/${projectId}`;
-        const url = newTab === "documents" ? base : `${base}?tab=${newTab}`;
-        router.push(url);
+        if (newTab === "documents") {
+            router.push(base);
+        } else if (newTab === "legalant") {
+            router.push(`${base}/legalant`);
+        } else {
+            router.push(`${base}?tab=${newTab}`);
+        }
     }
 
     useEffect(() => {
@@ -1151,8 +1159,8 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
     function hasMovePayload(dt: DataTransfer): boolean {
         return Array.from(dt.types).some(
             (type) =>
-                type === "application/mike-doc" ||
-                type === "application/mike-folder",
+                type === "application/troy-doc" ||
+                type === "application/troy-folder",
         );
     }
 
@@ -1161,7 +1169,7 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
     }
 
     function hasDocumentPayload(dt: DataTransfer): boolean {
-        return Array.from(dt.types).includes("application/mike-doc");
+        return Array.from(dt.types).includes("application/troy-doc");
     }
 
     function currentVersionNumber(doc: Document): number | null {
@@ -1320,7 +1328,7 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
         }
         void handleDropExistingDocumentVersion(
             doc,
-            e.dataTransfer.getData("application/mike-doc"),
+            e.dataTransfer.getData("application/troy-doc"),
         );
     }
 
@@ -1329,8 +1337,8 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
         dt: DataTransfer,
     ) {
         if (!hasMovePayload(dt)) return;
-        const docId = dt.getData("application/mike-doc");
-        const subFolderId = dt.getData("application/mike-folder");
+        const docId = dt.getData("application/troy-doc");
+        const subFolderId = dt.getData("application/troy-folder");
         if (docId) {
             const doc = (project?.documents ?? []).find((d) => d.id === docId);
             if (!doc || (doc.folder_id ?? null) === targetFolderId) return;
@@ -1487,7 +1495,7 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
                                         return;
                                     }
                                     e.dataTransfer.setData(
-                                        "application/mike-doc",
+                                        "application/troy-doc",
                                         doc.id,
                                     );
                                     e.dataTransfer.effectAllowed = "copyMove";
@@ -1801,7 +1809,7 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
                                         return;
                                     }
                                     e.dataTransfer.setData(
-                                        "application/mike-folder",
+                                        "application/troy-folder",
                                         folder.id,
                                     );
                                     e.dataTransfer.effectAllowed = "move";
@@ -1997,14 +2005,18 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
             ? selectedDocIds.length
             : tab === "assistant"
               ? selectedChatIds.length
-              : selectedReviewIds.length;
+              : tab === "reviews"
+                ? selectedReviewIds.length
+                : 0;
 
     const handleDeleteSelected =
         tab === "documents"
             ? handleDeleteSelectedDocs
             : tab === "assistant"
               ? handleDeleteSelectedChats
-              : handleDeleteSelectedReviews;
+              : tab === "reviews"
+                ? handleDeleteSelectedReviews
+                : () => {};
 
     const actionsDropdown =
         currentSelectionCount > 0 ? (
@@ -2245,6 +2257,9 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
                 onOpenPeople={() => setPeopleModalOpen(true)}
                 onNewChat={handleNewChat}
                 onNewReview={handleNewReview}
+                onOpenLegalAnt={() =>
+                    router.push(`/projects/${projectId}/legalant`)
+                }
             />
 
             <ToolbarTabs
@@ -2252,6 +2267,7 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
                     { id: "documents", label: "Documents" },
                     { id: "assistant", label: "Assistant Chats" },
                     { id: "reviews", label: "Tabular Reviews" },
+                    { id: "legalant", label: "India" },
                 ]}
                 active={tab}
                 onChange={handleTabChange}
@@ -2455,7 +2471,7 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
                                                                         return;
                                                                     }
                                                                     e.dataTransfer.setData(
-                                                                        "application/mike-doc",
+                                                                        "application/troy-doc",
                                                                         doc.id,
                                                                     );
                                                                     e.dataTransfer.effectAllowed =
@@ -3034,6 +3050,10 @@ export function ProjectPage({ projectId, initialTab = "documents" }: Props) {
                             setRenamingReviewId={setRenamingReviewId}
                             setRenameReviewValue={setRenameReviewValue}
                         />
+                    )}
+
+                    {tab === "legalant" && (
+                        <ProjectLegalAntTab matterId={projectId} docs={docs} />
                     )}
                 </div>
             </div>

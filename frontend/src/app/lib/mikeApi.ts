@@ -1,5 +1,5 @@
 /**
- * Mike API client — all requests to the Node.js backend.
+ * Troy API client — all requests to the Node.js backend.
  * Attaches the Supabase auth token for user authentication.
  */
 
@@ -11,6 +11,11 @@ import type {
     CitationAnnotation,
     Document,
     Folder,
+    LegalAntResponse,
+    LegalAntRouteResult,
+    LegalAntRunResult,
+    LegalAntWorkflow,
+    LegalAntWorkflowRequest,
     Message,
     Project,
     Workflow,
@@ -41,13 +46,13 @@ const devLog = (...args: Parameters<typeof console.log>) => {
     if (isDev) console.log(...args);
 };
 
-export class MikeApiError extends Error {
+export class TroyApiError extends Error {
     status: number;
     code: string | null;
 
     constructor(args: { message: string; status: number; code?: string | null }) {
         super(args.message);
-        this.name = "MikeApiError";
+        this.name = "TroyApiError";
         this.status = args.status;
         this.code = args.code ?? null;
     }
@@ -55,7 +60,7 @@ export class MikeApiError extends Error {
 
 export function isMfaRequiredError(error: unknown) {
     return (
-        error instanceof MikeApiError &&
+        error instanceof TroyApiError &&
         error.status === 403 &&
         error.code === "mfa_verification_required"
     );
@@ -128,13 +133,13 @@ async function toApiError(response: Response, path: string) {
             detail?: unknown;
             code?: unknown;
         };
-        devLog("[mike-api] non-ok response", {
+        devLog("[troy-api] non-ok response", {
             path,
             status: response.status,
             code: parsed.code,
             detail: parsed.detail,
         });
-        return new MikeApiError({
+        return new TroyApiError({
             status: response.status,
             code: typeof parsed.code === "string" ? parsed.code : null,
             message:
@@ -143,12 +148,12 @@ async function toApiError(response: Response, path: string) {
                     : `API error: ${response.status}`,
         });
     } catch {
-        devLog("[mike-api] non-ok non-json response", {
+        devLog("[troy-api] non-ok non-json response", {
             path,
             status: response.status,
             bodyPreview: text.slice(0, 200),
         });
-        return new MikeApiError({
+        return new TroyApiError({
             status: response.status,
             message: text || `API error: ${response.status}`,
         });
@@ -1073,3 +1078,147 @@ export async function deleteWorkflowShare(
         method: "DELETE",
     });
 }
+
+// LegalAnt
+
+export type LegalAntEndpoint =
+    | "review"
+    | "research"
+    | "redline"
+    | "dd"
+    | "mca"
+    | "translate"
+    | "advisory"
+    | "litigation"
+    | "arbitration";
+
+export async function runLegalAntWorkflow(
+    endpoint: LegalAntEndpoint,
+    payload: LegalAntWorkflowRequest,
+): Promise<LegalAntResponse> {
+    return apiRequest<LegalAntResponse>(`/api/legalant/${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+    });
+}
+
+export async function routeLegalAntRequest(
+    payload: LegalAntWorkflowRequest,
+): Promise<LegalAntRouteResult> {
+    return apiRequest<LegalAntRouteResult>("/api/legalant/route", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+    });
+}
+
+export async function runLegalAntAuto(
+    payload: LegalAntWorkflowRequest & { workflow?: LegalAntWorkflow },
+): Promise<LegalAntRunResult> {
+    return apiRequest<LegalAntRunResult>("/api/legalant/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+    });
+}
+
+// Indian Kanoon (India case law search)
+
+export interface IndianKanoonSearchResult {
+    id: number;
+    title: string;
+    headline: string | null;
+    court: string | null;
+    publishDate: string | null;
+    citations: Array<{
+        id: number | null;
+        title: string | null;
+        citation: string | null;
+    }>;
+    docSize: number | null;
+}
+
+export interface IndianKanoonSearchResponse {
+    found: number;
+    results: IndianKanoonSearchResult[];
+    categories: Array<{
+        label: string;
+        facets: Array<{ query: string; label: string }>;
+    }>;
+    query: string;
+    page: number;
+}
+
+export interface IndianKanoonDocument {
+    id: number;
+    title: string;
+    html: string;
+    court: string | null;
+    citations: IndianKanoonSearchResult["citations"];
+    citedBy: IndianKanoonSearchResult["citations"];
+    url: string;
+}
+
+export interface IndianKanoonDocumentMetadata {
+    id: number;
+    title: string;
+    court: string | null;
+    publishDate: string | null;
+    author: string | null;
+    bench: string | null;
+    docSize: number | null;
+    url: string;
+}
+
+export interface IndianKanoonFragmentResponse {
+    id: number;
+    title: string;
+    query: string;
+    headline: string | null;
+    fragments: Array<{ text: string; headline: string | null }>;
+    documentUrl: string;
+}
+
+export async function searchIndianKanoon(payload: {
+    query: string;
+    doctypes?: string;
+    pagenum?: number;
+    fromdate?: string;
+    todate?: string;
+    title?: string;
+    cite?: string;
+    author?: string;
+    bench?: string;
+}): Promise<IndianKanoonSearchResponse> {
+    return apiRequest<IndianKanoonSearchResponse>("/api/legal/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+    });
+}
+
+export async function getIndianKanoonDocument(
+    docId: number,
+): Promise<IndianKanoonDocument> {
+    return apiRequest<IndianKanoonDocument>(`/api/legal/document/${docId}`);
+}
+
+export async function getIndianKanoonDocumentMetadata(
+    docId: number,
+): Promise<IndianKanoonDocumentMetadata> {
+    return apiRequest<IndianKanoonDocumentMetadata>(
+        `/api/legal/document/${docId}/metadata`,
+    );
+}
+
+export async function getIndianKanoonDocumentFragments(
+    docId: number,
+    query: string,
+): Promise<IndianKanoonFragmentResponse> {
+    const params = new URLSearchParams({ q: query });
+    return apiRequest<IndianKanoonFragmentResponse>(
+        `/api/legal/document/${docId}/fragments?${params.toString()}`,
+    );
+}
+

@@ -6,7 +6,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Workflow } from "../shared/types";
 import { listWorkflows } from "@/app/lib/mikeApi";
-import { BUILT_IN_WORKFLOWS } from "../workflows/builtinWorkflows";
+import { ALL_BUILTIN_WORKFLOWS, workflowRegion } from "../workflows/allBuiltinWorkflows";
 import { Modal } from "../shared/Modal";
 
 interface Props {
@@ -47,7 +47,7 @@ export function AssistantWorkflowModal({
             setSearch("");
             return;
         }
-        const builtins = BUILT_IN_WORKFLOWS.filter(
+        const builtins = ALL_BUILTIN_WORKFLOWS.filter(
             (w) => w.type === "assistant",
         );
         setWorkflows(builtins);
@@ -173,7 +173,9 @@ export function AssistantWorkflowModal({
                                         {wf.title}
                                     </span>
                                     <span className="shrink-0 text-xs text-gray-400">
-                                        {wf.is_system ? "Built-in" : "Custom"}
+                                        {wf.is_system
+                                            ? workflowRegion(wf) ?? "Built-in"
+                                            : "Custom"}
                                     </span>
                                 </button>
                             ))

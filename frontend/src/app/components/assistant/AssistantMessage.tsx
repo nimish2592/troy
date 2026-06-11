@@ -16,7 +16,7 @@ import {
     Loader2,
     Scale,
 } from "lucide-react";
-import { MikeIcon } from "@/components/chat/mike-icon";
+import { TroyIcon } from "@/components/chat/troy-icon";
 import { displayCitationQuote, formatCitationPage } from "../shared/types";
 import type {
     AssistantEvent,
@@ -25,6 +25,7 @@ import type {
 } from "../shared/types";
 import { EditCard, applyOptimisticResolution } from "./EditCard";
 import { PreResponseWrapper } from "../shared/PreResponseWrapper";
+import { LegalAntAssistantBlock } from "../legalant/LegalAntAssistantBlock";
 import { supabase } from "@/lib/supabase";
 
 const RESPONSE_GLASS_SURFACE =
@@ -49,6 +50,7 @@ function toolCallLabel(name: string): string {
     if (name === "courtlistener_read_case") return "Reading case...";
     if (name === "courtlistener_verify_citations")
         return "Verifying citations...";
+    if (name === "legalant_run_workflow") return "Running India workflow...";
     return name ? `Running ${name}...` : "Working...";
 }
 
@@ -363,11 +365,11 @@ function ResponseStatus({ status }: { status: StatusState }) {
 
     return (
         <div className="w-full h-9 flex items-center mb-2">
-            <MikeIcon
+            <TroyIcon
                 spin={isActive}
                 done={showDone && doneVisible}
                 error={isError}
-                mike={!isError && !(showDone && doneVisible)}
+                brand={!isError && !(showDone && doneVisible)}
                 size={22}
             />
         </div>
@@ -1571,7 +1573,7 @@ interface Props {
     events?: AssistantEvent[];
     isStreaming?: boolean;
     isError?: boolean;
-    /** Human-readable error text rendered alongside the red Mike icon. */
+    /** Human-readable error text rendered alongside the red Troy icon. */
     errorMessage?: string;
     annotations?: CitationAnnotation[];
     citationStatus?: "started" | "partial" | "final";
@@ -2230,6 +2232,23 @@ export function AssistantMessage({
                     hasError={!!event.error}
                     showConnector={showConnector}
                     items={items.length > 0 ? items : undefined}
+                />
+            );
+        }
+        if (event.type === "legalant_workflow") {
+            return (
+                <LegalAntAssistantBlock
+                    key={globalIdx}
+                    workflow={event.workflow}
+                    agentId={event.agent_id}
+                    summary={event.summary}
+                    findingCount={event.finding_count}
+                    redFlagCount={event.red_flag_count}
+                    modelUsed={event.model_used}
+                    response={event.response}
+                    error={event.error}
+                    isStreaming={event.isStreaming}
+                    showConnector={showConnector}
                 />
             );
         }

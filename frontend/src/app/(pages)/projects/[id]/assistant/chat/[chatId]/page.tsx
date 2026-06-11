@@ -15,6 +15,7 @@ import {
     ChevronRight,
     FileText,
     Loader2,
+    Scale,
     Upload,
     X,
 } from "lucide-react";
@@ -40,7 +41,7 @@ import { ProjectExplorer } from "@/app/components/projects/ProjectExplorer";
 import { DocView } from "@/app/components/shared/DocView";
 import { OwnerOnlyModal } from "@/app/components/shared/OwnerOnlyModal";
 import { DocxView } from "@/app/components/shared/DocxView";
-import { MikeIcon } from "@/components/chat/mike-icon";
+import { TroyIcon } from "@/components/chat/troy-icon";
 import { useAuth } from "@/contexts/AuthContext";
 import { useUserProfile } from "@/contexts/UserProfileContext";
 import { useSidebar } from "@/app/contexts/SidebarContext";
@@ -124,7 +125,7 @@ function AssistantGreeting({ username }: { username: string }) {
                             "transform 900ms cubic-bezier(0.25, 0.46, 0.45, 0.94)",
                     }}
                 >
-                    <MikeIcon size={ICON_SIZE} />
+                    <TroyIcon size={ICON_SIZE} />
                 </div>
                 <h1
                     ref={textRef}
@@ -560,7 +561,7 @@ export default function ProjectAssistantChatPage({ params }: Props) {
 
     const handleChatDrop = (e: React.DragEvent) => {
         e.preventDefault();
-        const docId = e.dataTransfer.getData("application/mike-doc");
+        const docId = e.dataTransfer.getData("application/troy-doc");
         if (!docId) return;
         const doc = project?.documents?.find((d) => d.id === docId);
         if (doc) chatInputRef.current?.addDoc(doc);
@@ -788,6 +789,13 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                 ]}
                 actions={[
                     {
+                        onClick: () =>
+                            router.push(`/projects/${projectId}/legalant`),
+                        title: "India legal workflows",
+                        icon: <Scale className="h-4 w-4" />,
+                        label: "India",
+                    },
+                    {
                         type: "new",
                         onClick: handleNewChat,
                         loading: creatingChat,
@@ -815,10 +823,10 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                                 // Only show the upload overlay for external file drags, not internal moves
                                 const isInternal =
                                     Array.from(e.dataTransfer.types).includes(
-                                        "application/mike-doc",
+                                        "application/troy-doc",
                                     ) ||
                                     Array.from(e.dataTransfer.types).includes(
-                                        "application/mike-folder",
+                                        "application/troy-folder",
                                     );
                                 if (!isInternal) setExplorerDragOver(true);
                             }}
@@ -887,10 +895,10 @@ export default function ProjectAssistantChatPage({ params }: Props) {
                                 onDrop={async (e) => {
                                     e.preventDefault();
                                     const docId = e.dataTransfer.getData(
-                                        "application/mike-doc",
+                                        "application/troy-doc",
                                     );
                                     const folderId = e.dataTransfer.getData(
-                                        "application/mike-folder",
+                                        "application/troy-folder",
                                     );
                                     if (docId) {
                                         e.stopPropagation();

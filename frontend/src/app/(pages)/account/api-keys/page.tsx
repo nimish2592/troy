@@ -8,7 +8,7 @@ import {
     MfaVerificationPopup,
     needsMfaVerification,
 } from "@/app/components/shared/MfaVerificationPopup";
-import { isMfaRequiredError } from "@/app/lib/mikeApi";
+import { isMfaRequiredError, TroyApiError } from "@/app/lib/mikeApi";
 import {
     accountGlassIconButtonClassName,
     accountGlassInputClassName,
@@ -38,13 +38,20 @@ const MODEL_API_KEY_FIELDS = [
     },
 ] as const;
 
+function apiKeyErrorMessage(error: unknown, label: string): string {
+    if (error instanceof TroyApiError && error.message) {
+        return error.message;
+    }
+    return `Failed to save ${label}.`;
+}
+
 const OTHER_API_KEY_FIELDS = [
     {
         provider: "courtlistener",
         label: "CourtListener API Key",
         placeholder: "Token...",
         description:
-            "Add a CourtListener API key if you want the latest CourtListener data. Otherwise, Mike will use the bulk data hosted by us.",
+            "Add a CourtListener API key if you want the latest CourtListener data. Otherwise, Troy will use the bulk data hosted by us.",
     },
 ] as const;
 
@@ -59,7 +66,7 @@ export default function ApiKeysPage() {
             <p className="text-sm text-gray-500 mb-4">
                 You must provide your own API keys for the app to work or add
                 your API keys into the .env file if you are running your own
-                instance of Mike. All API keys are encrypted in storage.
+                instance of Troy. All API keys are encrypted in storage.
             </p>
             <div className={accountGlassSectionClassName}>
                 {MODEL_API_KEY_FIELDS.map((field, index) => (
@@ -163,7 +170,7 @@ function ApiKeyField({
             if (isMfaRequiredError(error)) {
                 setPendingMfaAction("save");
             } else {
-                alert(`Failed to save ${label}.`);
+                alert(apiKeyErrorMessage(error, label));
             }
         } finally {
             setIsSaving(false);
@@ -183,7 +190,7 @@ function ApiKeyField({
             if (isMfaRequiredError(error)) {
                 setPendingMfaAction("remove");
             } else {
-                alert(`Failed to remove ${label}.`);
+                alert(apiKeyErrorMessage(error, label));
             }
         } finally {
             setIsSaving(false);

@@ -11,9 +11,9 @@ import { WFColumnViewModal } from "@/app/components/workflows/WFColumnViewModal"
 import { AddColumnModal } from "@/app/components/tabular/AddColumnModal";
 import type { ColumnConfig, Workflow } from "@/app/components/shared/types";
 import {
-    BUILT_IN_IDS,
-    BUILT_IN_WORKFLOWS,
-} from "@/app/components/workflows/builtinWorkflows";
+    ALL_BUILTIN_IDS,
+    findBuiltinWorkflow,
+} from "@/app/components/workflows/allBuiltinWorkflows";
 import { formatIcon, formatLabel } from "@/app/components/tabular/columnFormat";
 import { RenameableTitle } from "@/app/components/shared/RenameableTitle";
 import { PageHeader } from "@/app/components/shared/PageHeader";
@@ -46,7 +46,7 @@ export default function WorkflowDetailPage({ params }: Props) {
     const [loading, setLoading] = useState(true);
     const [notFound, setNotFound] = useState(false);
 
-    const isBuiltin = BUILT_IN_IDS.has(id);
+    const isBuiltin = ALL_BUILTIN_IDS.has(id);
     const readOnly =
         isBuiltin ||
         (workflow?.is_system ?? false) ||
@@ -91,7 +91,7 @@ export default function WorkflowDetailPage({ params }: Props) {
     // ---------------------------------------------------------------------------
     useEffect(() => {
         if (isBuiltin) {
-            const wf = BUILT_IN_WORKFLOWS.find((w) => w.id === id) ?? null;
+            const wf = findBuiltinWorkflow(id) ?? null;
             if (!wf) {
                 setNotFound(true);
             } else {
